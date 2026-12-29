@@ -11,7 +11,7 @@ namespace StarshipMissionTracker.Api.Services;
 
 /// <summary>
 /// Registers the Api building blocks (options with start-up validation, KML services, filters, gzip). Repositories,
-/// the simulation controller, <see cref="TimeProvider"/> and logging are registered by the wiring (Program.cs).
+/// the simulation controller, <see cref="SelectedMissionStore"/> (file path), <see cref="TimeProvider"/> and logging are registered by the wiring (Program.cs).
 /// </summary>
 public static class ApiServiceCollectionExtensions
 {
@@ -44,6 +44,8 @@ public static class ApiServiceCollectionExtensions
         services.AddSingleton<StaleTelemetryTracker>();
         services.AddSingleton(_ => new FlightPathPreparer());
         services.AddSingleton<PlannedDocumentCache>();
+        services.AddSingleton<CurrentMissionResolver>();
+        services.AddSingleton<MissionSelectionService>();
         services.TryAddSingleton<IDynamicKmlBuilder, DynamicKmlBuilder>();
         services.AddScoped<KmlDocumentService>();
         services.AddKmlResponseCompression();

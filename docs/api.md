@@ -82,6 +82,8 @@ The planned T0 is never changed by a run. See [simulator.md](simulator.md).
 |---|---|
 | `GET /api/missions` | 200, list of mission headers. |
 | `GET /api/missions/current` | 200 mission header of the current mission; 404 when the database has no mission. |
+| `GET /api/missions/selected` | The same answer as `current` (see [Mission selection](#mission-selection)). |
+| `PUT /api/missions/selected` | 200 mission header of the newly selected mission; 400, 403, 404, 409, 413, 415, 500. |
 | `GET /api/missions/{code}` | 200 mission header; 400 bad code; 404 unknown. |
 | `GET /api/missions/{code}/trajectory` | 200, list of stored paths (one per vehicle path, source points, not densified); 400; 404. |
 | `GET /api/missions/{code}/events` | 200, planned events ordered by offset; 400; 404. |
@@ -96,6 +98,44 @@ The planned T0 is never changed by a run. See [simulator.md](simulator.md).
   planned T0. For a simulated mission it may be the simulation anchor, also after a run was stopped, so it is not a real
   launch time. `plannedLaunchTimeUtc` is the planned T0 (what `PUT launch-time` changes). Only `actualLaunchTimeUtc` of
   a mission with `isSimulated: false` is a real liftoff.
+
+### Mission selection
+
+The **current mission** is decided in one place, in this order:
+
+1. the mission of the simulation run, while the state is `Countdown`, `Running` or `Completed`;
+2. otherwise the stored selection, if that mission is still in the database;
+3. otherwise the default: a mission with status `InFlight`, else any mission; among several, the latest planned T0
+   (then the mission code).
+
+`GET /api/missions/current` and `GET /api/missions/selected` both answer with that mission (200 mission header), or
+`404` `{"error":"not-found","reason":"No mission in the database."}`. The KML endpoints without `?mission=` use it
+too. So during a run of another mission (started with `curl` or auto-start) the answer is the running mission; a
+start does not change the stored selection, which applies again after **Stop**.
+
+**Select a mission:** `PUT /api/missions/selected` with `{"mission":"demo-ift"}` (the access rules of mutating
+endpoints apply).
+
+- Selecting the mission that is already current changes nothing: a run keeps going and nothing is reset (the choice is
+  only stored).
+- Otherwise any run is stopped first (a countdown is cancelled, a paused or completed run is cleared). Then the **new**
+  mission is reset if it is a simulated one: its simulation anchor, actual launch time and simulated samples are
+  deleted; the planned T0 is kept. A **non-simulated** mission is selected but **not** reset.
+- **A PUT never starts a run.** Press **Start** (or `POST /api/simulation/start`) afterwards.
+- The selection survives a server restart. It is kept in a one-line text file next to the database,
+  `<Paths:Database>.selected-mission.txt` (default `data/starship.db.selected-mission.txt`, git-ignored). A missing,
+  unreadable or invalid file, or a stored mission that no longer exists, falls back to the default.
+
+| Status | Body |
+|---|---|
+| 200 | Mission header of the selected mission. |
+| 400 | `{"error":"bad-request","reason":"…"}`: invalid body, `mission` missing or not a string, or `Mission code must match [A-Za-z0-9._-]{1,64}.` |
+| 403 | `{"error":"forbidden",…}`: not a loopback caller, or a non-local `Host`. |
+| 404 | `{"error":"not-found","reason":"Unknown mission 'x'."}` |
+| 409 | `{"error":"conflict","reason":"…"}`: another caller started a run during the switch. `reason` is `A simulation of 'x' was started during the mission change; try again`, or, when the started run is of the target mission, `A simulation of 'x' is Countdown; stop it before changing the mission` (also `Running` or `paused`). The selection is unchanged, but the previous run may already be stopped. |
+| 413 | `{"error":"payload-too-large",…}`: body larger than 16 KB. |
+| 415 | `{"error":"unsupported-media-type",…}`: `Content-Type` is not `application/json`. |
+| 500 | `{"error":"storage","reason":"The mission selection could not be saved; see the server log."}`: the selection file cannot be written. The selection is unchanged, but a run may already have been stopped and the target mission reset. |
 
 **Trajectory** item: `vehicle`, `vehicleName`, `type`, `quality`, `source`, `license`, `points[]` with
 `offsetSeconds`, `timeUtc` (T0 + offset), `latitude`, `longitude`, `altitudeMeters` (MSL, see
@@ -134,7 +174,9 @@ The check and the write run under the simulation's operation lock, so a concurre
 | `GET /kml/history` | Actual (simulated) trajectory so far. |
 | `GET /kml/live` | Vehicles at their latest sample. |
 
-All take an optional `mission=<code>` query parameter; without it the current mission is used. Other query parameters
+All take an optional `mission=<code>` query parameter; without it the current mission is used (see
+[Mission selection](#mission-selection)). A master loaded without it links to the children without it, so they follow a
+later selection; a master loaded with it stays pinned to that mission. Other query parameters
 (Google Earth appends the cookie `r=<n>`) are ignored. Success: `200`, `Content-Type:
 application/vnd.google-earth.kml+xml; charset=utf-8`, UTF-8 without BOM, gzip when the client accepts it, and the
 headers `Cache-Control: no-store, no-cache, must-revalidate, max-age=0`, `Pragma: no-cache`, `Expires: 0`, no ETag or
@@ -149,5 +191,5 @@ them: `127.0.0.1` with the connection's port is used (and a warning is logged); 
 | Path | Content |
 |---|---|
 | `GET /` and `GET /control` | 302 redirect to `/control/index.html`. |
-| `GET /control/index.html` (+ `.js`, `.css`) | The simulation control page (no external resources). |
+| `GET /control/index.html` (+ `.js`, `.css`) | The simulation control page with the mission drop-down (no external resources). |
 | `GET /assets/models/*`, `GET /assets/icons/*` | Placeholder 3D models (`.dae`, `model/vnd.collada+xml`) and icons from the repository's `assets/` folder; used by the KML. |

@@ -11,7 +11,9 @@ section { margin: 1.2rem 0; padding: 0.8rem; border: 1px solid #3a4452; border-r
 .badge[hidden] { display: none; }
 label { display: block; margin: 0.5rem 0 0.2rem; }
 input[type=range] { width: 100%; }
-input[type=text], input[type=number] { padding: 0.3rem; background: #1b222c; color: inherit; border: 1px solid #5a6676; border-radius: 4px; }
+input[type=number], select { padding: 0.3rem; background: #1b222c; color: inherit; border: 1px solid #5a6676; border-radius: 4px; }
+select { width: 100%; font-size: 1rem; }
+select:disabled { color: #8d97a3; cursor: not-allowed; }
 .hint { color: #aab4c0; font-size: 0.9rem; }
 .row { margin-top: 0.8rem; }
 button { padding: 0.5rem 1.2rem; margin-right: 0.5rem; font-size: 1rem; background: #2c6fd1; color: #fff; border: 0; border-radius: 4px; cursor: pointer; }

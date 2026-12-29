@@ -35,6 +35,9 @@ public sealed record ServerUrls
     /// <summary>Absolute KML endpoint URL with the mission code as query parameter.</summary>
     public string Kml(string path, string missionCode) => $"{BaseUrl}{path}?mission={Uri.EscapeDataString(missionCode)}";
 
+    /// <summary>Absolute KML endpoint URL without a mission: the document follows the selected mission.</summary>
+    public string Kml(string path) => BaseUrl + path;
+
     /// <summary>
     /// The base URL of the request. A Host that <see cref="LocalHostRule"/> does not accept (missing, or a foreign name
     /// as in DNS rebinding) is never copied into URLs: the fallback is <c>127.0.0.1</c> with the port the connection

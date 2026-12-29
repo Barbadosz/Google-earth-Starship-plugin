@@ -23,18 +23,21 @@ public sealed class DynamicKmlBuilder : IDynamicKmlBuilder
         "Densified for display along the WGS84 geodesic. Inserted points are interpolated, not source data; "
         + "their quality is Estimated or worse, so the path quality is at most Estimated.";
 
-    public string BuildMaster(MissionInfo info, KmlEndpointUrls urls, NetworkLinkSettings settings, KmlAssetUrls? assets = null)
+    public string BuildMaster(
+        MissionInfo info, KmlEndpointUrls urls, NetworkLinkSettings settings, KmlAssetUrls? assets = null, bool followsSelection = false)
     {
         ArgumentNullException.ThrowIfNull(info);
         ArgumentNullException.ThrowIfNull(urls);
         ArgumentNullException.ThrowIfNull(settings);
         // `assets` is unused on purpose: the master only holds NetworkLinks (no icons, styles or models). The parameter
         // stays so the IDynamicKmlBuilder.BuildMaster signature is stable for callers that already hold the asset URLs.
-        var sim = info.IsSimulated;
+        // A following master outlives a mission switch, so simulated data stays labelled whatever was selected at opening.
+        var sim = info.IsSimulated || followsSelection;
+        var intro = followsSelection ? "Shows the mission selected on the control page." : $"{info.Name} ({info.MissionCode})";
         var document = K("Document",
-            K("name", $"{DocumentTitle} – {info.Name}"),
+            K("name", followsSelection ? DocumentTitle : $"{DocumentTitle} – {info.Name}"),
             K("open", "1"),
-            K("description", Cdata($"<p>{Html(info.Name)} ({Html(info.MissionCode)})</p>"
+            K("description", Cdata($"<p>{Html(intro)}</p>"
                                    + (sim ? $"<p><b>{Html(DynamicMissionInfoGenerator.SimulationNotice)}</b></p>" : string.Empty))),
             LookAt(info),
             NetworkLinkGenerator.Create("planned-link", "Planned trajectory & events",

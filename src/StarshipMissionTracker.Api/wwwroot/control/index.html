@@ -30,12 +30,14 @@
     </section>
 
     <section aria-label="Start and stop">
-      <label for="in-mission">Mission code</label>
-      <input id="in-mission" type="text" value="demo-ift" autocomplete="off">
+      <label for="in-mission">Mission</label>
+      <select id="in-mission" disabled>
+        <option value="">Loading missions&hellip;</option>
+      </select>
       <label for="in-countdown">Countdown (s)</label>
       <input id="in-countdown" type="number" min="0" step="1" value="10">
       <div class="row">
-        <button id="btn-start" type="button">Start</button>
+        <button id="btn-start" type="button" disabled>Start</button>
         <button id="btn-stop" type="button" disabled>Stop</button>
       </div>
     </section>

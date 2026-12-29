@@ -30,6 +30,7 @@ public sealed class KmlDocumentService(
     ITelemetryRepository telemetry,
     ISimulationControl simulation,
     IDynamicKmlBuilder builder,
+    CurrentMissionResolver resolver,
     PlannedDocumentCache plannedCache,
     RevisionCounter revisions,
     StaleTelemetryTracker staleTracker,
@@ -43,8 +44,9 @@ public sealed class KmlDocumentService(
     private const double EndToleranceSeconds = 1e-3;
 
     /// <summary>
-    /// Builds the document for the mission (<paramref name="missionCode"/> null = current mission). Null when the
-    /// mission is unknown or there is no mission at all.
+    /// Builds the document for the mission (<paramref name="missionCode"/> null = the current mission of
+    /// <see cref="CurrentMissionResolver"/>; the links of such a master carry no mission either, so they follow a later
+    /// switch). Null when the mission is unknown or there is no mission at all.
     /// </summary>
     public async Task<KmlDocument?> BuildAsync(KmlDocumentKind kind, string? missionCode, ServerUrls urls, CancellationToken cancellationToken = default)
     {
@@ -60,11 +62,11 @@ public sealed class KmlDocumentService(
         KmlDocument? document;
         if (kind == KmlDocumentKind.Master)
         {
+            var followsSelection = missionCode is null;
+            string ChildUrl(string path) => followsSelection ? urls.Kml(path) : urls.Kml(path, info.MissionCode);
             var endpoints = new KmlEndpointUrls(
-                urls.Kml(ServerUrls.PlannedPath, info.MissionCode),
-                urls.Kml(ServerUrls.HistoryPath, info.MissionCode),
-                urls.Kml(ServerUrls.LivePath, info.MissionCode));
-            document = new KmlDocument(info.MissionCode, builder.BuildMaster(info, endpoints, settings, assets), null);
+                ChildUrl(ServerUrls.PlannedPath), ChildUrl(ServerUrls.HistoryPath), ChildUrl(ServerUrls.LivePath));
+            document = new KmlDocument(info.MissionCode, builder.BuildMaster(info, endpoints, settings, assets, followsSelection), null);
         }
         else
         {
@@ -237,6 +239,6 @@ public sealed class KmlDocumentService(
 
     private Task<MissionInfo?> GetInfoAsync(string? missionCode, CancellationToken cancellationToken) =>
         missionCode is null
-            ? missions.GetCurrentInfoAsync(cancellationToken)
+            ? resolver.ResolveAsync(cancellationToken)
             : missions.GetInfoAsync(missionCode, cancellationToken);
 }

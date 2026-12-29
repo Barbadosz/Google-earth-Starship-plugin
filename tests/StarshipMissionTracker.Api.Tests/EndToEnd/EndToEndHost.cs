@@ -43,17 +43,21 @@ public sealed class EndToEndHost : IAsyncDisposable
 
     public static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public static EndToEndHost Start(double sampleIntervalSeconds = 1)
+    /// <param name="settings">Extra or overriding configuration values (e.g. <c>Paths:Data</c>).</param>
+    public static EndToEndHost Start(double sampleIntervalSeconds = 1, IReadOnlyDictionary<string, string?>? settings = null)
     {
         var clock = new ManualTimeProvider(new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero));
-        var factory = new StarshipAppFactory(
-            new Dictionary<string, string?>
-            {
-                ["Simulation:TickMilliseconds"] = "3600000",
-                ["Simulation:SampleIntervalSeconds"] = sampleIntervalSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            },
-            clock,
-            loopbackCaller: true);
+        var configuration = new Dictionary<string, string?>
+        {
+            ["Simulation:TickMilliseconds"] = "3600000",
+            ["Simulation:SampleIntervalSeconds"] = sampleIntervalSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        };
+        foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
+        {
+            configuration[key] = value;
+        }
+
+        var factory = new StarshipAppFactory(configuration, clock, loopbackCaller: true);
         return new EndToEndHost(factory, clock);
     }
 

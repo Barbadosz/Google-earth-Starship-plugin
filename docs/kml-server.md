@@ -8,15 +8,37 @@ planned data, not from telemetry ([simulator.md](simulator.md)).
 ## Documents
 
 ```
-/kml/master?mission=<code>
-  NetworkLink planned-link   -> /kml/planned?mission=<code>   refresh 60 s
-  NetworkLink history-link   -> /kml/history?mission=<code>   refresh 0.5 s
-  NetworkLink live-link      -> /kml/live?mission=<code>      refresh 0.5 s
+/kml/master                        follows the selected mission (recommended)
+  NetworkLink planned-link   -> /kml/planned   refresh 5 s
+  NetworkLink history-link   -> /kml/history   refresh 0.5 s
+  NetworkLink live-link      -> /kml/live      refresh 0.5 s
+
+/kml/master?mission=<code>         pinned to one mission
+  the same three links, each with ?mission=<code>
 ```
 
-The master only holds the three links, a description (with the SIMULATED notice for a simulated mission) and the
+The master only holds the three links, a description (with the SIMULATED notice, see below) and the
 initial view. The link URLs are absolute and built from the request's `Host` (a non-local `Host` is replaced by
 `127.0.0.1:<port>`). The master is built per request, so a changed T0 shows on the next open or reload of the link.
+
+### Which mission is shown
+
+A request without `?mission=` resolves the current mission every time, in this order: the mission of the simulation
+run (`Countdown`, `Running`, `Completed`), else the selection made on the control page (if it still exists), else the
+default (`InFlight`, otherwise the latest planned T0). See [api.md](api.md#mission-selection).
+
+- **Following master** (`/kml/master`): its links carry no mission, so after a switch on the control page Google Earth
+  redraws the new mission with the next refresh of each link (planned within about 5 s, history and live within 0.5 s),
+  without re-adding the Network Link. The document name is the generic "Starship Mission Tracker", the description says
+  "Shows the mission selected on the control page.", and the SIMULATED notice and the "(SIMULATED)" link names are
+  always there, because the master stays open when the mission changes (the child documents label each mission
+  correctly).
+- **Pinned master** (`/kml/master?mission=<code>`): the document name is "Starship Mission Tracker – <mission name>"
+  and it keeps showing that mission whatever is selected.
+- A master that Google Earth loaded before the mission selector existed still has `?mission=` in its child links:
+  remove the Network Link and add it again once.
+- The master is only read when it is loaded, so its `LookAt` (camera, time slider and Sun) stays that of the mission
+  that was current at opening. Refresh or re-add the link to move to the new one.
 
 Each link is `refreshMode=onInterval` with `refreshInterval` from the configuration, `visibility=1`, `open=0`,
 `refreshVisibility=0` and `flyToView=0`. `refreshVisibility=0` keeps the checkbox state the user set; `flyToView=0`
@@ -28,7 +50,7 @@ means a refresh never moves the camera or the time slider.
 | history | "Actual trajectory (SIMULATED)" | Folder "Actual Trajectory": the stored actual (simulated) path per vehicle, decimated to at most `History:MaxPointsPerVehicle` (10000) points per vehicle, first and last kept. Empty when there is no actual path. |
 | live | "Vehicles (SIMULATED, live)" | Folder "Vehicles": per vehicle a 3D model and an icon at the latest sample, with a balloon. Not time-stamped, so the time slider never hides them. A vehicle marked **STALE** has " - STALE" in its name (rule in [simulator.md](simulator.md)). |
 
-For a non-simulated mission the link names carry no "(SIMULATED)".
+For a pinned master of a non-simulated mission the link names carry no "(SIMULATED)".
 
 ## Refresh intervals
 
@@ -36,7 +58,7 @@ Configuration section `NetworkLinks` in `appsettings.json` (seconds, each in (0,
 
 | Key | Default | Meaning |
 |---|---|---|
-| `PlannedRefreshSeconds` | 60 | Interval of the planned link. |
+| `PlannedRefreshSeconds` | 5 | Interval of the planned link; also how soon a mission switch shows. |
 | `HistoryRefreshSeconds` | 0.5 | Interval of the history link (sub-second allowed, written as an invariant decimal, e.g. `0.5`). |
 | `LiveRefreshSeconds` | 0.5 | Interval of the live link (sub-second allowed). |
 | `MinRefreshPeriodSeconds` | 0.25 | `minRefreshPeriod` in every child document's NetworkLinkControl; no interval may be smaller. |
@@ -54,7 +76,7 @@ server at start with a message.
   `Expires: 0` and no `ETag` / `Last-Modified`. Responses are gzip compressed when the client accepts it.
 - Each child document starts with a `NetworkLinkControl` holding `minRefreshPeriod` and `cookie` = `r=<revision>`.
   The revision is a process-wide counter that grows with every child response. Google Earth appends the cookie to the
-  next request of that link (`...?mission=demo-ift&r=42`), so the URL differs on every refresh and caches cannot serve an
+  next request of that link (`...?r=42`, or `...?mission=demo-ift&r=42` when pinned), so the URL differs on every refresh and caches cannot serve an
   old copy. The server ignores the `r` parameter. The master has no cookie.
 - Errors are plain text so Google Earth shows them as the link error (`400` bad mission code, `404` unknown mission).
 - The planned document's expensive part (loading and densifying the paths) is cached per mission, keyed by the mission's

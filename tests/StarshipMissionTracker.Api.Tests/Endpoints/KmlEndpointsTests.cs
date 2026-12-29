@@ -78,7 +78,7 @@ public partial class KmlEndpointsTests
     }
 
     [Fact]
-    public async Task Master_WithoutMission_UsesCurrentMission()
+    public async Task Master_WithoutMission_UsesCurrentMission_AndItsLinksFollowTheSelection()
     {
         await using var app = await StartWithMissionAsync();
         app.Missions.Put(TestData.Info("other-1"));
@@ -88,7 +88,9 @@ public partial class KmlEndpointsTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("other-1", app.Kml.LastInfo!.MissionCode);
-        Assert.EndsWith("?mission=other-1", app.Kml.MasterUrls!.LiveUrl, StringComparison.Ordinal);
+        Assert.EndsWith("/kml/planned", app.Kml.MasterUrls!.PlannedUrl, StringComparison.Ordinal);
+        Assert.EndsWith("/kml/history", app.Kml.MasterUrls.HistoryUrl, StringComparison.Ordinal);
+        Assert.EndsWith("/kml/live", app.Kml.MasterUrls.LiveUrl, StringComparison.Ordinal);
     }
 
     [Theory]

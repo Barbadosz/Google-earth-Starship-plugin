@@ -9,7 +9,7 @@ Tick each box, and write anything odd in the **Findings** section at the end.
 All data here is **simulated** (quality `Simulated`, source `Internal simulator`). It is a replay of the planned path,
 not telemetry. Background: [api.md](api.md), [kml-server.md](kml-server.md), [simulator.md](simulator.md).
 
-Defaults used below (from `appsettings.json`): live link refresh 0.5 s, history link 0.5 s, planned link 60 s, stale
+Defaults used below (from `appsettings.json`): live link refresh 0.5 s, history link 0.5 s, planned link 5 s, stale
 threshold 15 s. If you changed `NetworkLinks` values, use yours. Google Earth takes the intervals from the master, so after a change refresh the master link (right-click > Refresh; not verified in GE: if the new intervals do not appear, remove and re-add the Network Link).
 
 ## 0. Prepare
@@ -18,21 +18,11 @@ threshold 15 s. If you changed `NetworkLinks` values, use yours. Google Earth ta
 2. **Remove the static KMZ.** If GE Pro has `output/demo-ift.kmz` (the M1 command-line file) open, remove that layer
    in Places (right-click > Delete) or untick it. That file is a frozen copy with its own T0 (2026-12-01 14:00); it
    never moves and never refreshes. The server check only works with the Network Link of step 1.3.
-3. **Turn off the development auto-start (mandatory).** `appsettings.Development.json` (used by `dotnet run`) has
-   `Simulation:AutoStart=true`, mission `demo-ift`, countdown 10 s, so a run starts by itself and **writes simulated
-   samples into the real `data/starship.db`**. Set it to `false` before starting, in PowerShell:
-
-   ```
-   $env:Simulation__AutoStart="false"
-   ```
-
-   (bash: `export Simulation__AutoStart=false`). Run `dotnet run` in the same console. If the server is already
-   running with auto-start, press **Stop** on the control page and then **Start** at `1x`. A Start while a run is
-   active is refused: `POST /api/simulation/start` answers `409`.
+3. Auto-start is off: a run begins only when you press **Start**. (If you set the environment variable
+   `Simulation__AutoStart` earlier, remove it or open a new console.)
 4. Keep the time slider visible in GE Pro (View > Show Time Slider).
 
 - [ ] I removed the old `demo-ift.kmz` layer from GE Pro.
-- [ ] I turned auto-start off (or I will Stop and Start by hand).
 - [ ] I know that a simulation run replaces the earlier simulated samples of `demo-ift` in `data/starship.db`.
 
 ## 1. Start the server and add the Network Link
@@ -45,10 +35,10 @@ threshold 15 s. If you changed `NetworkLinks` values, use yours. Google Earth ta
 
 2. Open <http://127.0.0.1:8080/control> in a browser (it redirects to `/control/index.html`).
 3. In GE Pro: **Add > Network Link** (do **not** use File > Open and do not open a `.kmz`). Name `Starship (local)`,
-   Link `http://127.0.0.1:8080/kml/master`. Press OK.
+   Link `http://127.0.0.1:8080/kml/master`. Press OK. If GE Pro still has a `Starship (local)` link from an earlier
+   version, **remove it and add it again** (once): the old master has child links fixed to one mission.
 
-- **Look for:** the console shows the listen address `http://127.0.0.1:8080`. The control page shows state `Idle`
-  (or `Countdown`/`Running` if auto-start was left on). GE flies to the launch site (Starbase, south Texas). Under the
+- **Look for:** the console shows the listen address `http://127.0.0.1:8080`. The control page shows state `Idle`. GE flies to the launch site (Starbase, south Texas). Under the
   `Starship (local)` link in Places there are three child folders: "Planned trajectory & events", "Actual trajectory
   (SIMULATED)" and "Vehicles (SIMULATED, live)". The time slider date is **not** 2026-12-01 14:00 (that is the T0
   of the static CLI KMZ); it is the server T0 (see section 8).
@@ -165,7 +155,7 @@ sends no-cache headers.
 ## 7. Toggle folders and the timeline (N-39a)
 
 1. In Places untick **Flight path curtain** and **Event labels**.
-2. Let the planned link refresh at least 2 times (about 2 minutes at 60 s) while a simulation runs.
+2. Let the planned link refresh at least 2 times (about 10 s at 5 s; watch for a minute) while a simulation runs.
 3. Open the Mission Information balloon (click the placemark at the launch site).
 
 - **Look for:** both folders stay **unticked** across the refreshes (`refreshVisibility=0`), the wall under the blue
@@ -206,13 +196,12 @@ site.
   database; no exception). GE shows a network link error for the child links while the server is down, which is
   expected, and recovers after the next start without re-adding the link (a child refresh works; reload the master if
   an interval changed). Logs are in `logs/`.
-- **Remember:** with the development auto-start on, every `dotnet run` starts a new `demo-ift` simulation and
-  **rewrites the simulated samples in `data/starship.db`**. Set `Simulation:AutoStart` to `false` if you do not want that.
+- **Remember:** a restart does not start a run by itself; the mission selected on the control page is kept.
 - **Wrong:** the process hangs after Ctrl+C, an unhandled exception in the console or log, or GE does not recover
   after the server is back.
 - [ ] Ctrl+C stops the server cleanly.
 - [ ] GE shows an error for the links while the server is down, and recovers after the next start.
-- [ ] I noticed that auto-start rewrites the simulated samples in `data/starship.db`.
+- [ ] After the restart no run started by itself and the selected mission is the same.
 
 ## 10. Sub-second refresh (N-53)
 
@@ -247,6 +236,58 @@ Try each value, one run each (speed 1x, zoom close to a vehicle, at least 2 minu
 - [ ] 0.5 s: flicker compared with 1 s (better / same / worse).
 - [ ] 0.25 s: the same two points, and the CPU use.
 - [ ] GE honours the interval (the `r=` cookie grows about 2x or 4x per second) or clamps to 1 s.
+
+## 11. Mission selector (#29)
+
+Only `demo-ift` exists, so a switch needs a temporary second mission. Do it in a **copy** of the data folder with its
+own database: nothing in the repository or in `data/starship.db` changes, and there is nothing to commit by mistake.
+
+1. Stop the server. From the repository root, in PowerShell:
+
+   ```
+   $t = "$env:TEMP\ge-selector"
+   Remove-Item -Recurse -Force $t -ErrorAction SilentlyContinue
+   New-Item -ItemType Directory $t | Out-Null
+   Copy-Item -Recurse data\missions, data\trajectories $t
+   (Get-Content -Raw data\missions\demo-ift.json).Replace('"demo-ift"', '"test-second"').Replace('Demo IFT-like suborbital flight (illustrative)', 'Second test mission').Replace('2099-01-01T00:00:00Z', '2025-10-13T23:23:00Z') | Set-Content -Encoding utf8 "$t\missions\test-second.json"
+   foreach ($v in 'starship', 'superheavy') {
+     (Get-Content -Raw "data\trajectories\demo-ift-$v-planned.json").Replace('"lat": 25.', '"lat": 27.') | Set-Content -Encoding utf8 "$t\trajectories\test-second-$v-planned.json"
+   }
+   $env:Paths__Data = $t
+   $env:Paths__Database = "$t\test.db"
+   dotnet run --project src/StarshipMissionTracker.Api
+   ```
+
+   The copy moves the start of the test path about 220 km north, so you can see the switch. It is not real data. The
+   events keep their demo positions.
+2. In GE Pro remove the `Starship (local)` link and add `http://127.0.0.1:8080/kml/master` again.
+3. On the control page open the **Mission** drop-down. Select the demo mission, press **Start** (1x) and let it fly for
+   a minute.
+4. In Places untick **Flight path curtain** and **Event labels**.
+5. While it runs, choose "2025-10-13 – Second test mission" in the drop-down. Do not touch GE for 10 s.
+6. Press **Start**, watch, then choose the demo mission again. Then choose the mission that is already selected.
+7. Stop the server, start it again in the same console, and reload the control page.
+
+- **Look for:** at the switch the run stops at once (state `Idle`, the status line says "Mission changed – press
+  Start"), no confirmation is asked and nothing starts. Within about 5 s GE shows the other mission's path, events and
+  Mission Information; the orange track is empty and the vehicles are at the start of the new path. The camera does not
+  move (the view and the Sun stay those of the mission at opening). Nothing flickers with the 5 s planned refresh, and
+  both folders stay unticked. After the restart the same mission is still selected.
+- **Wrong:** a run starts by itself, GE keeps the old path for more than 10 s, old and new paths are shown together,
+  the planned layer flickers, a checkbox turns back on, or the restart forgets the selection.
+- [ ] A switch during a run stops it, and nothing starts until Start.
+- [ ] GE redraws the new mission within about 5 s, without removing the link.
+- [ ] No disturbing flicker (watch the planned layer for a minute).
+- [ ] "Flight path curtain" and "Event labels" keep their checkbox state across the switch.
+- [ ] Reselecting the current mission changes nothing.
+- [ ] The selection survives a server restart.
+
+Afterwards stop the server and clean up (then remove and re-add the GE link if you like):
+
+```
+Remove-Item Env:Paths__Data, Env:Paths__Database
+Remove-Item -Recurse -Force "$env:TEMP\ge-selector"
+```
 
 ## Findings
 

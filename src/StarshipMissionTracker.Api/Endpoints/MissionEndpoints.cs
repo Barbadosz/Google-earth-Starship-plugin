@@ -22,10 +22,8 @@ public static class MissionEndpoints
         app.MapGet(BasePath, async (IMissionRepository missions, CancellationToken ct) =>
             ApiErrors.Ok((await missions.ListAsync(ct).ConfigureAwait(false)).Select(MissionDto.From).ToList()));
 
-        app.MapGet(BasePath + "/current", async (IMissionRepository missions, CancellationToken ct) =>
-            await missions.GetCurrentInfoAsync(ct).ConfigureAwait(false) is { } info
-                ? ApiErrors.Ok(MissionDto.From(info))
-                : ApiErrors.NotFound("No mission in the database."));
+        app.MapGet(BasePath + "/current", MissionSelectionEndpoints.GetCurrentAsync);
+        MissionSelectionEndpoints.Map(app);
 
         app.MapGet(BasePath + "/{code}", async (string code, IMissionRepository missions, CancellationToken ct) =>
         {

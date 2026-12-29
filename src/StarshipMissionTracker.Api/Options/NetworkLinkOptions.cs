@@ -11,7 +11,7 @@ public sealed class NetworkLinkOptions
 {
     public const string SectionName = "NetworkLinks";
 
-    public double PlannedRefreshSeconds { get; set; } = 60;
+    public double PlannedRefreshSeconds { get; set; } = 5;
 
     /// <summary>Sub-second values are allowed (N-53 trial); emitted as an invariant decimal such as <c>0.5</c>.</summary>
     public double HistoryRefreshSeconds { get; set; } = 0.5;

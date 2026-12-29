@@ -14,6 +14,12 @@ public sealed record StarshipPaths(
 
     public string LogFilePattern => Path.Combine(LogDirectory, "starship-.log");
 
+    /// <summary>
+    /// The user's mission selection, next to the database. The name starts with the database file name, so it is covered
+    /// by the same git-ignore pattern (<c>data/*.db*</c>).
+    /// </summary>
+    public string SelectedMissionFile => DatabaseFile + ".selected-mission.txt";
+
     /// <summary>SQLite connection string for <see cref="DatabaseFile"/>.</summary>
     public string ConnectionString => new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = DatabaseFile }.ToString();
 

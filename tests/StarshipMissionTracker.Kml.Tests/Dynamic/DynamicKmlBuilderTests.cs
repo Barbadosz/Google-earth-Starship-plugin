@@ -166,6 +166,26 @@ public class DynamicKmlBuilderTests
         Assert.DoesNotContain("SIMULATED", string.Concat(real));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Master_FollowingTheSelection_NamesNoMission_AndAlwaysSaysSimulated(bool simulated)
+    {
+        var info = Info(simulated);
+
+        var kml = _builder.BuildMaster(info, Urls, Settings, followsSelection: true);
+
+        AssertValid(kml);
+        var document = Parse(kml).Root!.Element(K + "Document")!;
+        Assert.Equal(DynamicKmlBuilder.DocumentTitle, document.Element(K + "name")!.Value);
+        Assert.DoesNotContain(info.Name, kml, StringComparison.Ordinal);
+        Assert.Contains("SIMULATED", document.Element(K + "description")!.Value, StringComparison.Ordinal);
+        var names = document.Elements(K + "NetworkLink").Select(l => l.Element(K + "name")!.Value).ToList();
+        Assert.Contains("SIMULATED", names[1], StringComparison.Ordinal);
+        Assert.Contains("SIMULATED", names[2], StringComparison.Ordinal);
+        Assert.Single(document.Elements(K + "LookAt"));
+    }
+
     // ---- cookie / revision / cache busting ----
 
     [Theory]

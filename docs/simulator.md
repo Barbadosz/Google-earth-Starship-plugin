@@ -99,6 +99,7 @@ Section `Simulation` (defaults in `appsettings.json`):
 | `AutoStartMissionCode` | empty | Mission to start (required when `AutoStart` is on). |
 | `AutoStartCountdownSeconds` | 10 | Countdown of the auto-started run, 0 to 86400. |
 
-`appsettings.Development.json` sets `AutoStart` to true for `demo-ift`. With `dotnet run` that writes simulated samples
-into the real `data/starship.db` on every start (the next run deletes the previous simulated samples of that mission).
+Auto-start is off, also in `appsettings.Development.json` (which only presets the mission `demo-ift` and the
+countdown). If you turn it on, every start of the server writes simulated samples into the database (the next run
+deletes the previous simulated samples of that mission).
 Invalid values stop the server at start with a message.

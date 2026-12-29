@@ -58,7 +58,7 @@ public class BuildingBlockTests
 
         Assert.Null(options.Validate());
         var settings = options.ToSettings();
-        Assert.Equal(TimeSpan.FromSeconds(60), settings.PlannedRefresh);
+        Assert.Equal(TimeSpan.FromSeconds(5), settings.PlannedRefresh);
         Assert.Equal(TimeSpan.FromSeconds(0.5), settings.HistoryRefresh);
         Assert.Equal(TimeSpan.FromSeconds(0.5), settings.LiveRefresh);
         Assert.Equal(TimeSpan.FromSeconds(0.25), settings.MinRefreshPeriod);

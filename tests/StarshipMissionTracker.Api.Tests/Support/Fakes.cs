@@ -212,8 +212,14 @@ public sealed class FakeSimulationControl : ISimulationControl
         }
     }
 
-    public Task<SimulationStatus> StopAsync(CancellationToken cancellationToken = default) =>
-        Run("stop", () => Status with { State = SimulationState.Idle, IsPaused = false });
+    /// <summary>Called at the start of <see cref="StopAsync"/>: what another caller did just before.</summary>
+    public Action? BeforeStop { get; set; }
+
+    public Task<SimulationStatus> StopAsync(CancellationToken cancellationToken = default)
+    {
+        BeforeStop?.Invoke();
+        return Run("stop", () => Status with { State = SimulationState.Idle, IsPaused = false });
+    }
 
     public Task<SimulationStatus> SetSpeedAsync(double speed, CancellationToken cancellationToken = default)
     {
@@ -256,10 +262,11 @@ public sealed class RecordingKmlBuilder : IDynamicKmlBuilder
     public DateTimeOffset? LiveNow { get; private set; }
     public TimeSpan? MinRefresh { get; private set; }
 
-    public string BuildMaster(MissionInfo info, KmlEndpointUrls urls, NetworkLinkSettings settings, KmlAssetUrls? assets = null)
+    public string BuildMaster(
+        MissionInfo info, KmlEndpointUrls urls, NetworkLinkSettings settings, KmlAssetUrls? assets = null, bool followsSelection = false)
     {
         (LastInfo, MasterUrls, Assets) = (info, urls, assets);
-        return _inner.BuildMaster(info, urls, settings, assets);
+        return _inner.BuildMaster(info, urls, settings, assets, followsSelection);
     }
 
     public string BuildPlanned(

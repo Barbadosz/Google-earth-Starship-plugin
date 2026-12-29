@@ -26,7 +26,7 @@ public sealed class TestApp : IAsyncDisposable
     private readonly WebApplication _app;
 
     private TestApp(WebApplication app, FakeMissionRepository missions, FakeTelemetryRepository telemetry,
-        FakeSimulationControl simulation, RecordingKmlBuilder kml, ManualTimeProvider clock)
+        FakeSimulationControl simulation, RecordingKmlBuilder kml, ManualTimeProvider clock, string selectionFile)
     {
         _app = app;
         Missions = missions;
@@ -34,6 +34,7 @@ public sealed class TestApp : IAsyncDisposable
         Simulation = simulation;
         Kml = kml;
         Clock = clock;
+        SelectionFile = selectionFile;
         Client = app.GetTestClient();
         Client.BaseAddress = new Uri("http://" + Host);
     }
@@ -44,6 +45,10 @@ public sealed class TestApp : IAsyncDisposable
     public RecordingKmlBuilder Kml { get; }
     public ManualTimeProvider Clock { get; }
     public HttpClient Client { get; }
+
+    /// <summary>File of the stored mission selection (own temp path per app; does not exist until something is selected).</summary>
+    public string SelectionFile { get; }
+
     public IServiceProvider Services => _app.Services;
 
     public static async Task<TestApp> StartAsync(IDictionary<string, string?>? configuration = null)
@@ -66,6 +71,8 @@ public sealed class TestApp : IAsyncDisposable
         builder.Services.AddSingleton<ISimulationControl>(simulation);
         builder.Services.AddSingleton<IDynamicKmlBuilder>(kml);
         builder.Services.AddSingleton<TimeProvider>(clock);
+        var selectionFile = Path.Combine(Path.GetTempPath(), "starship-selection-" + Guid.NewGuid().ToString("N") + ".txt");
+        builder.Services.AddSingleton(provider => new SelectedMissionStore(selectionFile, provider.GetRequiredService<ILogger<SelectedMissionStore>>()));
         // As the wiring (N-30) does: the simulator options come from the "Simulation" section.
         builder.Services.Configure<SimulationOptions>(builder.Configuration.GetSection(SimulationOptions.SectionName));
         builder.Services.AddStarshipApi(builder.Configuration);
@@ -85,7 +92,7 @@ public sealed class TestApp : IAsyncDisposable
         app.UseResponseCompression();
         app.MapStarshipEndpoints();
         await app.StartAsync(TestContext.Current.CancellationToken);
-        return new TestApp(app, missions, telemetry, simulation, kml, clock);
+        return new TestApp(app, missions, telemetry, simulation, kml, clock, selectionFile);
     }
 
     public static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
@@ -124,5 +131,6 @@ public sealed class TestApp : IAsyncDisposable
     {
         Client.Dispose();
         await _app.DisposeAsync();
+        File.Delete(SelectionFile);
     }
 }

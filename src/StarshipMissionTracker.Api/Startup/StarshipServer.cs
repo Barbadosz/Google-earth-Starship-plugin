@@ -44,6 +44,10 @@ public static class StarshipServer
         services.AddSingleton<IMissionLoader, MissionFileLoader>();
         services.AddStarshipData(provider => provider.GetRequiredService<StarshipPaths>().ConnectionString);
 
+        services.AddSingleton(provider => new SelectedMissionStore(
+            provider.GetRequiredService<StarshipPaths>().SelectedMissionFile,
+            provider.GetRequiredService<ILogger<SelectedMissionStore>>()));
+
         services.AddOptions<SimulationOptions>()
             .Bind(configuration.GetSection(SimulationOptions.SectionName))
             .ValidateOnStart();

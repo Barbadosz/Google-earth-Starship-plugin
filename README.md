@@ -46,16 +46,17 @@ to start with a listen address that is not loopback, and the endpoints that chan
 other computers (see [HTTP API](docs/api.md)). On start it creates or migrates the SQLite database
 (`data/starship.db`) and imports the missions from `data/missions`. Logs go to the console and to `logs/`.
 
-> **Warning (development).** `appsettings.Development.json` turns `Simulation:AutoStart` on. With `dotnet run`
-> (Development environment) every start therefore begins a simulation of `demo-ift` and writes **simulated samples
-> into the real `data/starship.db`**. Set `Simulation:AutoStart` to `false` (or run in another environment) if you
-> do not want that. Simulated samples are always labelled `Simulated`.
+Nothing starts by itself: press **Start** on the control page. A run writes **simulated** samples into
+`data/starship.db`; they are always labelled `Simulated`.
 
 ### Control page
 
 Open <http://127.0.0.1:8080/control> in a browser. It shows the simulation state, T+ and the mission time, and has the
 Start, Stop and Pause/Resume buttons and the speed slider.
 
+- **Mission** is a drop-down with the planned date and name of every mission in the database. Choosing another one
+  stops any run, resets the new mission and waits: nothing starts until you press **Start**. Google Earth follows
+  within about 5 s. The choice is kept across restarts.
 - **Start** begins a countdown (default 10 s, a field on the page), then the vehicles move along the planned path.
 - **Pause** freezes the mission time, **Resume** continues. Pause is not possible during the countdown.
 - **Speed** changes immediately (during the countdown it applies from liftoff). The slider has the steps
@@ -68,10 +69,10 @@ Only one run is active at a time; a second Start while one is active is refused 
 
 1. Start the server and make sure the control page opens.
 2. In Google Earth Pro choose **Add > Network Link**.
-3. Name: anything, for example `Starship (local)`. Link: `http://127.0.0.1:8080/kml/master`. Do not open `output/demo-ift.kmz` for this: that static file never refreshes. With `dotnet run` (Development) a `demo-ift` run auto-starts; to start by hand set `$env:Simulation__AutoStart="false"` first (PowerShell). A Start during an active run answers 409.
+3. Name: anything, for example `Starship (local)`. Link: `http://127.0.0.1:8080/kml/master`. Do not open `output/demo-ift.kmz` for this: that static file never refreshes. This link follows the mission selected on the control page (add `?mission=<code>` to pin it to one mission). If you added the link with an earlier version, remove it and add it again once.
 4. Press OK. Google Earth loads the master document and flies to the launch site with the time slider at T0.
-5. The master holds three links that refresh themselves: planned trajectory and events (60 s), actual trajectory so
-   far (1 s) and the vehicles at their latest sample (1 s).
+5. The master holds three links that refresh themselves: planned trajectory and events (5 s), actual trajectory so
+   far (0.5 s) and the vehicles at their latest sample (0.5 s).
 6. Start a simulation on the control page and watch the vehicles move. The "Flight path curtain" and "Event labels"
    folders can be switched off with their checkboxes.
 
@@ -140,6 +141,7 @@ The KMZ contains `doc.kml` and the models and icons under `files/`.
 - [Simulator](docs/simulator.md)
 - [Data model](docs/DATAMODEL.md)
 - [Google Earth Pro check (manual)](docs/ge-ellenorzes.md)
+- [Google Earth Pro check of the live server](docs/ge-ellenorzes-m2.md)
 - [Data sources and data quality](docs/data-sources.md)
 - [Calculation assumptions](docs/calculations.md)
 - [Altitude reference](docs/altitude-reference.md)
